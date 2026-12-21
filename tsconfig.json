@@ -18,6 +18,7 @@
     "noEmit": true
   },
   "include": [
+    "apps/*/*.config.ts",
     "packages/*/*.config.ts",
     "apps/*/src",
     "apps/*/test",

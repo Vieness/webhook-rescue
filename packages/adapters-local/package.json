@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
+    "@webhook-rescue/testing": "workspace:*",
     "drizzle-kit": "0.31.11"
   }
 }

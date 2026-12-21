@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSecret, deriveDestinationKey, sign, verify } from '../src/index.ts';
+import {
+  decodeSecret,
+  decodeSecrets,
+  deriveControlKey,
+  deriveDestinationKey,
+  sign,
+  verify,
+} from '../src/index.ts';
 
 const now = 1_800_000_000_000;
 const minute = 60_000;
@@ -82,6 +89,17 @@ describe('signature', () => {
     const headers = sign(deriveDestinationKey(key, 'demo_a'), 'evt_1', body, now);
     expect(verify([deriveDestinationKey(key, 'demo_a')], headers, body, now).ok).toBe(true);
     expect(verify([deriveDestinationKey(key, 'demo_b')], headers, body, now).ok).toBe(false);
+  });
+
+  it('keeps control requests and deliveries apart', () => {
+    const headers = sign(deriveDestinationKey(key, 'demo_a'), 'evt_1', body, now);
+    expect(verify([deriveControlKey(key, 'demo_a')], headers, body, now).ok).toBe(false);
+  });
+
+  it('reads several secrets from one setting', () => {
+    const list = [key, otherKey].map((secret) => `whsec_${secret.toString('base64')}`).join(', ');
+    expect(decodeSecrets(list)).toEqual([key, otherKey]);
+    expect(() => decodeSecrets('')).toThrow();
   });
 
   it('refuses secrets that are too short', () => {
