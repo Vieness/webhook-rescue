@@ -12,7 +12,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "services": "docker compose up -d --wait",
     "test:watch": "vitest",
     "secrets": "secretlint --secretlintignore .gitignore \"**/*\"",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm secrets"
