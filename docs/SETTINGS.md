@@ -31,6 +31,7 @@
 | `leaseDuration` | 45 с |
 | SQS visibility timeout | 180 с |
 | Повернення після збою інфраструктури | 15 хв, до 20 отримань, потім DLQ |
+| `queueSendTimeout` | 2 с |
 
 ## Безпека
 

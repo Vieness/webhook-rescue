@@ -21,6 +21,7 @@ export const settings = {
   visibilityTimeoutMs: 180 * second,
   infrastructureRetryMs: 15 * minute,
   maxReceiveCount: 20,
+  queueSendTimeoutMs: 2 * second,
   timestampToleranceMs: 5 * minute,
   maxBodyBytes: 256 * 1024,
   payloadRetentionMs: 30 * day,
