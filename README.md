@@ -2,7 +2,7 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL. There is no server or queue yet, so nothing is delivered.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. There is no server yet, so nothing is delivered.
 
 ## Development
 
@@ -20,7 +20,7 @@ pnpm services
 pnpm test:integration
 ```
 
-`pnpm services` starts PostgreSQL on port 5433. The integration tests create their own temporary databases there and drop them afterwards.
+`pnpm services` starts PostgreSQL on port 5433 and Redis on port 6380. The integration tests create temporary databases and queues there and remove them afterwards.
 
 ## Design documents (in Ukrainian)
 
