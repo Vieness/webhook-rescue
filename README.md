@@ -2,18 +2,25 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. There is no server, queue or database yet, so nothing is delivered.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL. There is no server or queue yet, so nothing is delivered.
 
 ## Development
 
-Requires Node.js 26 and pnpm 12.
+Requires Node.js 26, pnpm 12 and Docker.
 
 ```sh
 pnpm install
 pnpm check
 ```
 
-`pnpm check` runs formatting, lint, type checks, tests and a secret scan.
+`pnpm check` runs formatting, lint, type checks, unit tests and a secret scan. It does not need Docker.
+
+```sh
+pnpm services
+pnpm test:integration
+```
+
+`pnpm services` starts PostgreSQL on port 5433. The integration tests create their own temporary databases there and drop them afterwards.
 
 ## Design documents (in Ukrainian)
 

@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+allowBuilds:
+  esbuild: false
+
+overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
