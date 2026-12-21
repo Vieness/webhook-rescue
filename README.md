@@ -2,7 +2,7 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: design documents and an empty project skeleton. Nothing is delivered yet.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. There is no server, queue or database yet, so nothing is delivered.
 
 ## Development
 

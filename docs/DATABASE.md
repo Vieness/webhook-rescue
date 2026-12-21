@@ -37,12 +37,13 @@
 | Поле | Навіщо |
 |---|---|
 | `session_id` | чия це програма |
-| `state`, `reason` | стан і причина: `failures`, `exhausted`, `bad_data_streak`, `gone`, `manual` |
+| `state`, `reason` | стан і причина: `failures`, `exhausted`, `bad_data_streak`, `portion_failed`, `gone`, `manual` |
 | `version` | умовна зміна стану |
 | `failure_streak`, `bad_data_streak` | id різних повідомлень, не більше 5 |
 | `last_success_at` | |
-| `next_check_at`, `probe_round` | коли перевіряти і наскільки рідко |
-| `portion_id`, `portion_size`, `portion_pending`, `portion_ok`, `portion_deadline` | поточна порція |
+| `next_check_at`, `probe_round`, `probes_left` | коли перевіряти, наскільки рідко, скільки проб лишилося |
+| `last_portion_id`, `size_step` | номер останньої порції і наступний розмір |
+| `portion` | поточна порція: id недоставлених повідомлень, скільки пройшло і не пройшло, строк |
 | `locked_by`, `locked_until` | блокування recovery |
 | `opened_at` | ще 5 хвилин шукаємо запізнілі |
 
@@ -70,6 +71,6 @@
 | Повідомлення | `DEST#<destination_id>` | `MSG#<event_id>` |
 | Отримувач | `DEST#<destination_id>` | `STATE` |
 
-- `listNotOpen` читає індекс, у який потрапляють лише отримувачі не в `open` або відкриті менше ніж 5 хвилин тому. Щохвилинна перевірка не читає всю таблицю.
+- `listActive` читає індекс, у який потрапляють лише отримувачі не в `open` або відкриті менше ніж 5 хвилин тому. Щохвилинна перевірка не читає всю таблицю.
 - TTL видаляє записи із запізненням, тому `expires_at` перевіряємо і в коді.
 - Усі повідомлення отримувача в одній partition. Для демо це нормально, для великого клієнта треба було б ділити.

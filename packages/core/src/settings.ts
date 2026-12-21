@@ -13,6 +13,7 @@ export const settings = {
   portionSizes: [1, 5, 20],
   portionDeadlineMs: 5 * minute,
   lateWaitingCheckMs: 5 * minute,
+  recoveryLockMs: minute,
   maxWaitingMs: 3 * day,
   httpTimeoutMs: 15 * second,
   handlerTimeoutMs: 30 * second,
