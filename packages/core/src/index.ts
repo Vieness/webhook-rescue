@@ -1,4 +1,5 @@
 export * from './backoff.ts';
+export * from './control.ts';
 export * from './deliver.ts';
 export * from './delivery.ts';
 export * from './delivery-state.ts';

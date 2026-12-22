@@ -86,6 +86,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm app
       - run: pnpm demo
+      - run: pnpm demo:attention
       - run: pnpm demo:outage
       - if: failure()
         run: docker compose --profile app logs --no-color

@@ -18,6 +18,7 @@ export const settings = {
   stuckAfterMs: 5 * minute,
   abandonedAfterMs: 20 * minute,
   sweepBatchSize: 100,
+  attentionListSize: 100,
   healthTimeoutMs: 5 * second,
   httpTimeoutMs: 15 * second,
   handlerTimeoutMs: 30 * second,

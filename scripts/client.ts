@@ -7,6 +7,12 @@ const shopUrl = 'http://127.0.0.1:3002';
 
 export type ShopSummary = { mode: string; eventIds: string[]; duplicates: number };
 
+export type DestinationSummary = {
+  state: string;
+  messages: Record<string, number>;
+  needsAttention: { eventId: string }[];
+};
+
 export const createEventId = () => `evt_${randomUUID()}`;
 
 export function createDemoClient() {
@@ -40,6 +46,22 @@ export function createDemoClient() {
         headers: signedHeaders(controlKey, 'control', body),
       });
       assert.equal(response.status, 200);
+    },
+    async act(action: { action: string; eventId?: string }): Promise<void> {
+      const body = Buffer.from(JSON.stringify(action));
+      const response = await fetch(`${receiverUrl}/destinations/${source}/actions`, {
+        method: 'POST',
+        body,
+        headers: signedHeaders(controlKey, 'control', body),
+      });
+      assert.equal(response.status, 200);
+    },
+    async readDestination(): Promise<DestinationSummary> {
+      const response = await fetch(`${receiverUrl}/destinations/${source}`, {
+        headers: sign(controlKey, 'control', Buffer.alloc(0), Date.now()),
+      });
+      assert.equal(response.status, 200);
+      return (await response.json()) as DestinationSummary;
     },
     async readShop(): Promise<ShopSummary> {
       const response = await fetch(`${shopUrl}/shops/${source}/summary`, {

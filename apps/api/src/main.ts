@@ -1,5 +1,11 @@
 import 'reflect-metadata';
-import { BullQueue, connect, PostgresPayloadStore } from '@webhook-rescue/adapters-local';
+import {
+  BullQueue,
+  connect,
+  PostgresDeliveryState,
+  PostgresDestinationOverview,
+  PostgresPayloadStore,
+} from '@webhook-rescue/adapters-local';
 import { decodeSecrets } from '@webhook-rescue/core';
 import { z } from 'zod';
 import { createApplication } from './application.ts';
@@ -20,6 +26,8 @@ const queue = new BullQueue({ url: environment.REDIS_URL });
 const application = await createApplication({
   masterKeys: decodeSecrets(environment.WEBHOOK_MASTER_KEYS),
   payloads: new PostgresPayloadStore(connection.database),
+  state: new PostgresDeliveryState(connection.database),
+  overview: new PostgresDestinationOverview(connection.database),
   queue,
   whenQueueFails: 'accept',
   now: Date.now,

@@ -27,13 +27,17 @@ export type ReceiveDependencies = {
 
 const demoSourcePattern = /^demo_[A-Za-z0-9_-]{1,100}$/;
 
+export function isKnownSource(source: string): boolean {
+  return demoSourcePattern.test(source);
+}
+
 export async function receiveWebhook(
   webhook: IncomingWebhook,
   dependencies: ReceiveDependencies,
 ): Promise<ReceiveResult> {
   const { source, headers, contentType, body } = webhook;
   const { masterKeys, payloads, queue, whenQueueFails } = dependencies;
-  if (!demoSourcePattern.test(source)) {
+  if (!isKnownSource(source)) {
     return { kind: 'unknown_source' };
   }
   if (body.length > settings.maxBodyBytes) {
