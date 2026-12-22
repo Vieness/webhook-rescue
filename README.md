@@ -24,6 +24,7 @@ pnpm test:integration
 
 ## Design documents (in Ukrainian)
 
+- [How it works, stage by stage](docs/HOW_IT_WORKS.md)
 - [States and transitions](docs/STATES.md)
 - [Interfaces](docs/INTERFACES.md)
 - [Data](docs/DATABASE.md)
