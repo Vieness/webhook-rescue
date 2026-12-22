@@ -77,7 +77,7 @@ describe('recover', () => {
     await recover(id, 'a', dependencies);
     expect(sent).toEqual([{ destinationId: id, eventId: 'evt_1', kind: 'portion' }]);
     expect(reports).toEqual([
-      { kind: 'health_checked', healthy: true },
+      { kind: 'health_checked', healthy: true, failedProbeRounds: 0 },
       { kind: 'portion_started', portionId: 1, size: 1, state: 'probing' },
     ]);
     await recover(id, 'a', dependencies);

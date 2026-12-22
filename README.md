@@ -2,7 +2,7 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. The worker delivers it to a demo shop, retries failures and pauses when the shop keeps failing. Resuming after a pause is not there yet, so paused messages wait in PostgreSQL.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. The worker delivers it to a demo shop, retries failures, pauses when the shop keeps failing and resumes by itself: first one order as a probe, then growing portions. Messages lost from the queue are not put back yet.
 
 ## Run it
 
@@ -14,7 +14,7 @@ pnpm app
 pnpm demo
 ```
 
-`pnpm app` creates a local key in `.env` and starts the receiver on port 3001, the shop on port 3002, the worker, PostgreSQL and Redis. `pnpm demo` sends a signed order, the same order again and a forged one, then checks that the shop has exactly one order.
+`pnpm app` creates a local key in `.env` and starts the receiver on port 3001, the shop on port 3002, the worker, PostgreSQL and Redis. `pnpm demo` sends a signed order, the same order again and a forged one, then checks that the shop has exactly one order. `pnpm demo:outage` takes the shop down, sends 20 orders, brings it back and waits until all of them arrive, which takes up to two minutes.
 
 ## Development
 

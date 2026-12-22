@@ -1,5 +1,5 @@
 import type { DeliveryResponse, Message, MessageRef } from '../../src/index.ts';
-import { classify, recover, settings } from '../../src/index.ts';
+import { deliver, recover, settings } from '../../src/index.ts';
 import { MemoryDeliveryState, MemoryWaitingList } from '../../testing/index.ts';
 
 export type ShopMode = 'ok' | 'down' | 'broken' | 'missing' | 'rejecting' | 'losing' | 'busy';
@@ -20,6 +20,9 @@ const statusByMode: Record<ShopMode, number> = {
   losing: 200,
   busy: 429,
 };
+
+const signingKey = Buffer.alloc(32, 1);
+const payload = { body: Buffer.from('{}'), contentType: 'application/json' };
 
 class SimulatedCrash extends Error {}
 
@@ -105,58 +108,85 @@ export class World {
   }
 
   async #handle(ref: MessageRef): Promise<void> {
-    const redeliver = () => {
-      this.enqueue(ref, settings.visibilityTimeoutMs);
-    };
-    const claim = await this.state.claim(ref, this.now);
-    if (claim.kind === 'later') {
-      this.enqueue(ref, claim.at - this.now);
-      return;
-    }
-    if (claim.kind !== 'claimed') {
-      return;
-    }
+    let fault: HandlerFault = 'none';
+    const hanging = Promise.withResolvers<true>();
+    const handling = deliver(ref, {
+      signingKey,
+      state: {
+        claim: async (...input) => {
+          const claim = await this.state.claim(...input);
+          if (claim.kind === 'claimed') {
+            await this.#checkDeliveryIsAllowed(ref);
+            fault = this.#handlerFaults.shift() ?? 'none';
+          }
+          if (fault === 'duplicate') {
+            this.enqueue(ref, 0);
+          }
+          return claim;
+        },
+        finish: async (...input) => {
+          const result = await this.state.finish(...input);
+          if (fault === 'crash_after_finish') {
+            throw new SimulatedCrash();
+          }
+          return result;
+        },
+      },
+      payloads: { get: () => Promise.resolve(payload) },
+      sender: {
+        send: async () => {
+          if (fault === 'crash_before_send') {
+            throw new SimulatedCrash();
+          }
+          const response = this.#respond(ref);
+          if (fault === 'crash_after_send') {
+            throw new SimulatedCrash();
+          }
+          if (fault === 'hang') {
+            const awake = Promise.withResolvers<true>();
+            this.enqueue(ref, settings.leaseDurationMs + 1);
+            this.#schedule(this.now + settings.leaseDurationMs + 20_000, () => {
+              awake.resolve(true);
+              return handled;
+            });
+            hanging.resolve(true);
+            await awake.promise;
+          }
+          return response;
+        },
+      },
+      queue: {
+        send: (item, delay) => {
+          this.enqueue(item, delay);
+          return Promise.resolve();
+        },
+      },
+      recoverDestination: (id) => this.#recover(id, `handler_${ref.eventId}`),
+      now: () => this.now,
+      random: () => 0.5,
+      report: () => undefined,
+    });
+    const handled = handling.then(
+      (result) => {
+        if (result.kind === 'return') {
+          this.enqueue(ref, result.delayMs);
+        }
+      },
+      (error: unknown) => {
+        if (!(error instanceof SimulatedCrash)) {
+          throw error;
+        }
+        this.enqueue(ref, settings.visibilityTimeoutMs);
+      },
+    );
+    await Promise.race([handled, hanging.promise]);
+  }
+
+  async #checkDeliveryIsAllowed(ref: MessageRef): Promise<void> {
     const { state } = await this.state.getDestination(ref.destinationId);
     if (state === 'paused' || state === 'stopped') {
       this.violations.push(`${ref.eventId} was sent while delivery was ${state}`);
     }
-    const fault = this.#handlerFaults.shift() ?? 'none';
-    if (fault === 'crash_before_send') {
-      redeliver();
-      return;
-    }
-    if (fault === 'duplicate') {
-      this.enqueue(ref, 0);
-    }
-    const outcome = classify(this.#respond(ref), this.now);
-    if (fault === 'crash_after_send') {
-      redeliver();
-      return;
-    }
-    const finish = async () => {
-      const result = await this.state.finish(ref, {
-        leaseNumber: claim.leaseNumber,
-        outcome,
-        now: this.now,
-        random: 0.5,
-      });
-      if (fault === 'crash_after_finish') {
-        redeliver();
-        return;
-      }
-      if (result.kind === 'recorded' && result.retryAt !== null) {
-        this.enqueue(ref, result.retryAt - this.now);
-      }
-      if (result.kind === 'recorded' && result.runRecovery) {
-        await this.#recover(ref.destinationId, `handler_${ref.eventId}`);
-      }
-    };
-    if (fault === 'hang') {
-      this.enqueue(ref, settings.leaseDurationMs + 1);
-      this.#schedule(this.now + settings.leaseDurationMs + 20_000, finish);
-      return;
-    }
-    await finish();
   }
 
   async #tick(): Promise<void> {

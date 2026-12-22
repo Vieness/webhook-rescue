@@ -9,7 +9,7 @@ export interface HealthChecker {
 }
 
 export type RecoveryReport =
-  | { kind: 'health_checked'; healthy: boolean }
+  | { kind: 'health_checked'; healthy: boolean; failedProbeRounds: number }
   | { kind: 'portion_started'; portionId: number; size: number; state: DestinationState }
   | { kind: 'portion_expired'; state: DestinationState }
   | { kind: 'opened' };
@@ -43,7 +43,11 @@ async function takeStep(
       const healthy = await health.isHealthy(destinationId);
       const change = await state.applyHealth(destinationId, version, healthy, now());
       if (change.kind === 'changed') {
-        report(destinationId, { kind: 'health_checked', healthy });
+        report(destinationId, {
+          kind: 'health_checked',
+          healthy,
+          failedProbeRounds: destination.probeRound,
+        });
       }
       return 'continue';
     }

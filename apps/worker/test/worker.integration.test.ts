@@ -1,17 +1,18 @@
-import type { DatabaseConnection, QueueConsumer } from '@webhook-rescue/adapters-local';
+import type { DatabaseConnection } from '@webhook-rescue/adapters-local';
 import {
   applyMigrations,
   BullQueue,
   connect,
   PostgresDeliveryState,
   PostgresPayloadStore,
+  PostgresWaitingList,
 } from '@webhook-rescue/adapters-local';
 import type { DeliveryResponse, OutgoingRequest } from '@webhook-rescue/core';
 import { settings } from '@webhook-rescue/core';
 import type { TemporaryDatabase, TemporaryQueue } from '@webhook-rescue/testing';
 import { createTemporaryDatabase, createTemporaryQueue } from '@webhook-rescue/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { LogEntry } from '../src/worker.ts';
+import type { LogEntry, RunningWorker } from '../src/worker.ts';
 import { startWorker } from '../src/worker.ts';
 
 const answer = (status: number): DeliveryResponse => ({
@@ -27,7 +28,7 @@ describe('worker', () => {
   let queue: BullQueue;
   let state: PostgresDeliveryState;
   let payloads: PostgresPayloadStore;
-  let consumer: QueueConsumer;
+  let worker: RunningWorker;
   const requests: OutgoingRequest[] = [];
   const logs: LogEntry[] = [];
   const answers = new Map<string, DeliveryResponse[]>();
@@ -40,10 +41,12 @@ describe('worker', () => {
     queue = new BullQueue(temporaryQueue);
     state = new PostgresDeliveryState(connection.database);
     payloads = new PostgresPayloadStore(connection.database);
-    consumer = startWorker({
+    worker = startWorker({
       signingKey: Buffer.alloc(32, 1),
       state,
       payloads,
+      waiting: new PostgresWaitingList(connection.database),
+      health: { isHealthy: () => Promise.resolve(false) },
       queue,
       sender: {
         send: (request) => {
@@ -63,7 +66,7 @@ describe('worker', () => {
   });
 
   afterAll(async () => {
-    await consumer.close();
+    await worker.close();
     await queue.close();
     await temporaryQueue.drop();
     await connection.close();

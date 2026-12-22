@@ -15,6 +15,7 @@ export const settings = {
   lateWaitingCheckMs: 5 * minute,
   recoveryLockMs: minute,
   maxWaitingMs: 3 * day,
+  healthTimeoutMs: 5 * second,
   httpTimeoutMs: 15 * second,
   handlerTimeoutMs: 30 * second,
   leaseDurationMs: 45 * second,

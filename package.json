@@ -17,6 +17,7 @@
     "test:integration": "vitest run --project integration",
     "app": "node scripts/create-env.ts && docker compose build migrate && docker compose --profile app up -d --wait",
     "demo": "node scripts/demo.ts",
+    "demo:outage": "node scripts/demo-outage.ts",
     "services": "docker compose up -d --wait",
     "test:watch": "vitest",
     "secrets": "secretlint --secretlintignore .gitignore \"**/*\"",
