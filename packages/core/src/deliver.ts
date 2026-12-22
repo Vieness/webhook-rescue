@@ -21,12 +21,13 @@ export type DeliveryReport =
 
 export type DeliverDependencies = {
   signingKey: Uint8Array;
-  state: DeliveryState;
-  payloads: PayloadStore;
+  state: Pick<DeliveryState, 'claim' | 'finish'>;
+  payloads: Pick<PayloadStore, 'get'>;
   queue: Queue;
   sender: HttpSender;
   now: () => number;
   random: () => number;
+  recoverDestination: (destinationId: string) => Promise<void>;
   report: (ref: MessageRef, report: DeliveryReport) => void;
 };
 
@@ -78,6 +79,9 @@ export async function deliver(
   });
   if (result.kind === 'recorded' && result.retryAt !== null) {
     await queue.send({ ...ref, kind: 'retry' }, delayUntil(result.retryAt, now()));
+  }
+  if (result.kind === 'recorded' && result.runRecovery) {
+    await dependencies.recoverDestination(destinationId);
   }
   return { kind: 'done' };
 }

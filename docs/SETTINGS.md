@@ -26,6 +26,7 @@
 
 | Назва | Значення |
 |---|---|
+| `healthTimeout` | 5 с |
 | `httpTimeout` | 15 с |
 | Lambda delivery | 30 с |
 | `leaseDuration` | 45 с |

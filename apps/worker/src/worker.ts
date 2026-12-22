@@ -1,20 +1,41 @@
-import type { BullQueue, QueueConsumer } from '@webhook-rescue/adapters-local';
-import type { DeliverDependencies, DeliveryReport, MessageRef } from '@webhook-rescue/core';
-import { deliver } from '@webhook-rescue/core';
+import { randomUUID } from 'node:crypto';
+import type { BullQueue } from '@webhook-rescue/adapters-local';
+import type {
+  DeliverDependencies,
+  DeliveryReport,
+  DeliveryState,
+  HealthChecker,
+  MessageRef,
+  RecoveryReport,
+  WaitingList,
+} from '@webhook-rescue/core';
+import { deliver, recover, settings } from '@webhook-rescue/core';
+import { repeat } from './repeat.ts';
 
 export type LogEntry = { level: 'info' | 'warn' | 'error'; message: string } & Record<
   string,
   unknown
 >;
 
-export type WorkerOptions = Omit<DeliverDependencies, 'queue' | 'report'> & {
+export type WorkerOptions = Omit<
+  DeliverDependencies,
+  'state' | 'queue' | 'report' | 'recoverDestination'
+> & {
+  state: DeliveryState;
+  waiting: WaitingList;
+  health: HealthChecker;
   queue: BullQueue;
   concurrency: number;
   infrastructureRetryMs?: number;
+  recoveryIntervalMs?: number;
   log: (entry: LogEntry) => void;
 };
 
-function describeReport(report: DeliveryReport): LogEntry {
+export type RunningWorker = { close: () => Promise<void> };
+
+const simultaneousRecoveries = 10;
+
+function describeDelivery(report: DeliveryReport): LogEntry {
   if (report.kind === 'skipped') {
     return { level: 'info', message: 'skipped', reason: report.claim.kind };
   }
@@ -30,18 +51,49 @@ function describeReport(report: DeliveryReport): LogEntry {
   };
 }
 
-export function startWorker(options: WorkerOptions): QueueConsumer {
-  const { queue, concurrency, infrastructureRetryMs, log, ...dependencies } = options;
-  const report = ({ destinationId, eventId }: MessageRef, result: DeliveryReport) => {
-    log({ ...describeReport(result), destinationId, eventId });
+function describeRecovery({ kind, ...details }: RecoveryReport): LogEntry {
+  const message = kind.replaceAll('_', ' ');
+  const failsBehindHealthy =
+    'healthy' in details && details.healthy && details.failedProbeRounds > 0;
+  const level = failsBehindHealthy || kind === 'portion_expired' ? 'warn' : 'info';
+  return { level, message, ...details };
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function startWorker(options: WorkerOptions): RunningWorker {
+  const { concurrency, infrastructureRetryMs, recoveryIntervalMs, log, ...dependencies } = options;
+  const { state, queue, now } = dependencies;
+
+  const recoverDestination = async (destinationId: string) => {
+    try {
+      await recover(destinationId, randomUUID(), {
+        ...dependencies,
+        report: (_id, report) => {
+          log({ ...describeRecovery(report), destinationId });
+        },
+      });
+    } catch (error) {
+      const reason = describeError(error);
+      log({ level: 'error', message: 'recovery failed', destinationId, reason });
+    }
   };
-  return queue.consume(
+
+  const consumer = queue.consume(
     async (item) => {
       try {
-        return await deliver(item, { ...dependencies, queue, report });
+        return await deliver(item, {
+          ...dependencies,
+          recoverDestination,
+          report: ({ destinationId, eventId }: MessageRef, report) => {
+            log({ ...describeDelivery(report), destinationId, eventId });
+          },
+        });
       } catch (error) {
         const { destinationId, eventId } = item;
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = describeError(error);
         log({ level: 'error', message: 'failed', destinationId, eventId, reason });
         throw error;
       }
@@ -51,4 +103,26 @@ export function startWorker(options: WorkerOptions): QueueConsumer {
       ...(infrastructureRetryMs === undefined ? {} : { infrastructureRetryMs }),
     },
   );
+
+  const recovery = repeat(
+    async () => {
+      const remaining = [...(await state.listActive(now()))];
+      const recoverNext = async () => {
+        for (let id = remaining.pop(); id !== undefined; id = remaining.pop()) {
+          await recoverDestination(id);
+        }
+      };
+      await Promise.all(Array.from({ length: simultaneousRecoveries }, recoverNext));
+    },
+    recoveryIntervalMs ?? settings.healthIntervalMs,
+    (error) => {
+      log({ level: 'error', message: 'recovery check failed', reason: describeError(error) });
+    },
+  );
+
+  return {
+    close: async () => {
+      await Promise.all([recovery.close(), consumer.close()]);
+    },
+  };
 }

@@ -3,9 +3,11 @@ import {
   connect,
   PostgresDeliveryState,
   PostgresPayloadStore,
+  PostgresWaitingList,
 } from '@webhook-rescue/adapters-local';
 import { decodeSecrets } from '@webhook-rescue/core';
 import { z } from 'zod';
+import { FetchHealthChecker } from './fetch-health-checker.ts';
 import { FetchSender } from './fetch-sender.ts';
 import type { LogEntry } from './worker.ts';
 import { startWorker } from './worker.ts';
@@ -37,14 +39,16 @@ const queue = new BullQueue({
   },
 });
 
-const consumer = startWorker({
+const shopUrl = (path: string) => (destinationId: string) =>
+  new URL(`/shops/${encodeURIComponent(destinationId)}/${path}`, environment.SHOP_URL);
+
+const worker = startWorker({
   signingKey,
   state: new PostgresDeliveryState(connection.database),
   payloads: new PostgresPayloadStore(connection.database),
-  sender: new FetchSender(
-    (destinationId) =>
-      new URL(`/shops/${encodeURIComponent(destinationId)}/orders`, environment.SHOP_URL),
-  ),
+  waiting: new PostgresWaitingList(connection.database),
+  sender: new FetchSender(shopUrl('orders')),
+  health: new FetchHealthChecker(shopUrl('health')),
   queue,
   concurrency: environment.CONCURRENCY,
   now: Date.now,
@@ -53,7 +57,7 @@ const consumer = startWorker({
 });
 
 const shutDown = async () => {
-  await consumer.close();
+  await worker.close();
   await queue.close();
   await connection.close();
 };

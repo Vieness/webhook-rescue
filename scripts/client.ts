@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { decodeSecrets, deriveControlKey, deriveDestinationKey, sign } from '@webhook-rescue/core';
+
+const receiverUrl = 'http://127.0.0.1:3001';
+const shopUrl = 'http://127.0.0.1:3002';
+
+export type ShopSummary = { mode: string; eventIds: string[]; duplicates: number };
+
+export const createEventId = () => `evt_${randomUUID()}`;
+
+export function createDemoClient() {
+  process.loadEnvFile('.env');
+  const [masterKey] = decodeSecrets(process.env['WEBHOOK_MASTER_KEYS'] ?? '');
+  assert(masterKey);
+  const source = `demo_${randomBytes(6).toString('hex')}`;
+  const deliveryKey = deriveDestinationKey(masterKey, source);
+  const controlKey = deriveControlKey(masterKey, source);
+  const order = Buffer.from(JSON.stringify({ item: 'Mug', quantity: 1 }));
+
+  const signedHeaders = (key: Uint8Array, id: string, body: Buffer) => ({
+    'content-type': 'application/json',
+    ...sign(key, id, body, Date.now()),
+  });
+
+  return {
+    async sendOrder(eventId: string, key: Uint8Array = deliveryKey): Promise<number> {
+      const response = await fetch(`${receiverUrl}/webhooks/${source}`, {
+        method: 'POST',
+        body: order,
+        headers: signedHeaders(key, eventId, order),
+      });
+      return response.status;
+    },
+    async setShopMode(mode: string): Promise<void> {
+      const body = Buffer.from(JSON.stringify({ mode }));
+      const response = await fetch(`${shopUrl}/shops/${source}/mode`, {
+        method: 'PUT',
+        body,
+        headers: signedHeaders(controlKey, 'control', body),
+      });
+      assert.equal(response.status, 200);
+    },
+    async readShop(): Promise<ShopSummary> {
+      const response = await fetch(`${shopUrl}/shops/${source}/summary`, {
+        headers: sign(controlKey, 'control', Buffer.alloc(0), Date.now()),
+      });
+      assert.equal(response.status, 200);
+      return (await response.json()) as ShopSummary;
+    },
+  };
+}

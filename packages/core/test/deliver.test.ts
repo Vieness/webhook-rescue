@@ -30,6 +30,7 @@ describe('deliver', () => {
   let requests: OutgoingRequest[];
   let queued: { item: QueueItem; delayMs: number }[];
   let reports: DeliveryReport[];
+  let recovered: string[];
   let stored: Payload | null;
   let state: MemoryDeliveryState;
   let dependencies: DeliverDependencies;
@@ -41,15 +42,13 @@ describe('deliver', () => {
     requests = [];
     queued = [];
     reports = [];
+    recovered = [];
     stored = payload;
     state = new MemoryDeliveryState();
     dependencies = {
       signingKey,
       state,
-      payloads: {
-        putIfAbsent: () => Promise.resolve('exists'),
-        get: () => Promise.resolve(stored),
-      },
+      payloads: { get: () => Promise.resolve(stored) },
       queue: {
         send: (item, delayMs) => {
           queued.push({ item, delayMs });
@@ -65,6 +64,10 @@ describe('deliver', () => {
       },
       now: () => now,
       random: () => 0,
+      recoverDestination: (destinationId) => {
+        recovered.push(destinationId);
+        return Promise.resolve();
+      },
       report: (_ref, report) => {
         reports.push(report);
       },
@@ -138,6 +141,20 @@ describe('deliver', () => {
     expect(await deliver(ref, dependencies)).toEqual({ kind: 'done' });
     expect(await status()).toBe('waiting');
     expect(requests).toEqual([]);
+  });
+
+  it('starts recovery only when a portion is finished', async () => {
+    await deliver({ ...ref, eventId: 'evt_0' }, dependencies);
+    expect(recovered).toEqual([]);
+    await state.stop('demo_a', now);
+    await deliver(ref, dependencies);
+    await state.resume('demo_a', now);
+    const version = async () => (await state.getDestination('demo_a')).version;
+    await state.applyHealth('demo_a', await version(), true, now);
+    await state.startPortion('demo_a', await version(), ['evt_1'], now);
+    await deliver(ref, dependencies);
+    expect(await status()).toBe('delivered');
+    expect(recovered).toEqual(['demo_a']);
   });
 
   it('records nothing when another worker took the message during a long request', async () => {
