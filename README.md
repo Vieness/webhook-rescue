@@ -2,7 +2,7 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. There is no server yet, so nothing is delivered.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. A demo shop can receive signed orders and fail on request. The webhook receiver and the worker are not there yet, so nothing is delivered.
 
 ## Development
 
@@ -28,4 +28,5 @@ pnpm test:integration
 - [Interfaces](docs/INTERFACES.md)
 - [Data](docs/DATABASE.md)
 - [Settings](docs/SETTINGS.md)
+- [Demo shop](docs/SHOP.md)
 - [Decisions](docs/DECISIONS.md)

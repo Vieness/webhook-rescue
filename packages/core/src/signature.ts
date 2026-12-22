@@ -27,6 +27,14 @@ export function decodeSecret(secret: string): Buffer {
   return key;
 }
 
+export function decodeSecrets(list: string): readonly Buffer[] {
+  return list.split(',').map((secret) => decodeSecret(secret.trim()));
+}
+
+export function deriveControlKey(masterKey: Uint8Array, destinationId: string): Buffer {
+  return createHmac('sha256', masterKey).update(`webhook-rescue/control/${destinationId}`).digest();
+}
+
 export function deriveDestinationKey(masterKey: Uint8Array, destinationId: string): Buffer {
   return createHmac('sha256', masterKey)
     .update(`webhook-rescue/destination/${destinationId}`)

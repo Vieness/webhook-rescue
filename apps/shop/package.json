@@ -1,0 +1,21 @@
+{
+  "name": "@webhook-rescue/shop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@webhook-rescue/core": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.10",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@webhook-rescue/testing": "workspace:*",
+    "drizzle-kit": "0.31.11"
+  }
+}

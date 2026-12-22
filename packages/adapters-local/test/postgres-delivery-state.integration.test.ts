@@ -1,11 +1,12 @@
 import type { DeliveryOutcome } from '@webhook-rescue/core';
 import { settings } from '@webhook-rescue/core';
 import { describeDeliveryStateContract } from '@webhook-rescue/core/testing';
+import type { TemporaryDatabase } from '@webhook-rescue/testing';
+import { createTemporaryDatabase } from '@webhook-rescue/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseConnection } from '../src/index.ts';
-import { applyMigrations, PostgresDeliveryState } from '../src/index.ts';
-import { createTemporaryDatabase } from './support/temporary-database.ts';
+import { applyMigrations, connect, PostgresDeliveryState } from '../src/index.ts';
 
 const start = 1_800_000_000_000;
 const minute = 60_000;
@@ -13,14 +14,18 @@ const destinationId = 'demo_a';
 const success: DeliveryOutcome = { kind: 'success' };
 const failure: DeliveryOutcome = { kind: 'retry', overloaded: false, retryAfterMs: null };
 
+let temporary: TemporaryDatabase;
 let connection: DatabaseConnection;
 
 beforeAll(async () => {
-  connection = await createTemporaryDatabase();
+  temporary = await createTemporaryDatabase();
+  connection = connect(temporary.url, 20);
+  await applyMigrations(connection.database);
 });
 
 afterAll(async () => {
   await connection.close();
+  await temporary.drop();
 });
 
 const createEmptyState = async () => {
