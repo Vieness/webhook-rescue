@@ -8,6 +8,13 @@
       "when": 1797866291286,
       "tag": "0000_delivery_state",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797932952749,
+      "tag": "0001_payloads",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "name": "@webhook-rescue/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --ssr src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.7.4",
+    "@nestjs/core": "12.7.4",
+    "@nestjs/platform-fastify": "12.7.4",
+    "@webhook-rescue/adapters-local": "workspace:*",
+    "@webhook-rescue/core": "workspace:*",
+    "fastify": "5.12.10",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@webhook-rescue/testing": "workspace:*",
+    "vite": "8.4.4"
+  }
+}

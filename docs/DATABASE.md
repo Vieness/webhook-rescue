@@ -2,7 +2,7 @@
 
 Локально все в PostgreSQL. В AWS позначені **D** поля живуть у DynamoDB, а в PostgreSQL лишається копія для екрана.
 
-Таблиці з'являються разом із кодом, якому вони потрібні. Зараз у міграціях є `events` і `destinations`. Поля `body`, `headers`, `last_error`, `expires_at`, `session_id` та решта таблиць додаються окремими міграціями.
+Таблиці з'являються разом із кодом, якому вони потрібні. Зараз у міграціях є `events`, `payloads` і `destinations`. Поля `last_error`, `expires_at`, `session_id` та решта таблиць додаються окремими міграціями.
 
 ## Блокування рядків
 
@@ -20,7 +20,6 @@
 | Поле | Навіщо |
 |---|---|
 | `destination_id`, `event_id` | `event_id` приходить від відправника |
-| `body`, `headers` | сирі байти; лише локально, в AWS це S3 |
 | `status` **D** | один із шести станів |
 | `attempts` **D** | лічильник спроб, обнуляється у `waiting` |
 | `lease_number`, `lease_until` **D** | захоплення |
@@ -34,6 +33,12 @@
 | `expires_at` **D** | видалення |
 
 Індекси: (`destination_id`, `status`, `received_at`) для екрана і порцій; (`status`, `next_attempt_at`) для "застряглих"; (`expires_at`).
+
+## `payloads`
+
+Ключ: (`destination_id`, `event_id`). Поля: `body` (сирі байти), `content_type`. Лише локально, в AWS це S3.
+
+Окрема таблиця, бо `events` часто читаємо й змінюємо, а тіло до 256 КБ потрібне лише під час доставки. Рядки в `payloads` і `events` створює одна транзакція.
 
 ## `attempts`
 

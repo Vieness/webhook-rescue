@@ -23,3 +23,6 @@ export async function createTemporaryDatabase(): Promise<TemporaryDatabase> {
   url.pathname = `/${name}`;
   return { url: url.toString(), drop: () => runOnServer(`drop database ${name}`) };
 }
+
+export { createTemporaryQueue } from './queue.ts';
+export type { TemporaryQueue } from './queue.ts';

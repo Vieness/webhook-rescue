@@ -52,6 +52,19 @@ export const events = pgTable(
   ],
 );
 
+const bytes = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const payloads = pgTable(
+  'payloads',
+  {
+    destinationId: text().notNull(),
+    eventId: text().notNull(),
+    body: bytes().notNull(),
+    contentType: text().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.destinationId, table.eventId] })],
+);
+
 export const destinations = pgTable(
   'destinations',
   {
