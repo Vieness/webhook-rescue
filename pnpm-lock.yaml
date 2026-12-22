@@ -194,6 +194,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      '@webhook-rescue/core':
+        specifier: workspace:*
+        version: link:packages/core
       eslint:
         specifier: 10.17.0
         version: 10.17.0(jiti@2.7.0)
@@ -289,6 +292,22 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+
+  apps/worker:
+    dependencies:
+      '@webhook-rescue/adapters-local':
+        specifier: workspace:*
+        version: link:../../packages/adapters-local
+      '@webhook-rescue/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@webhook-rescue/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
 
   packages/adapters-local:
     dependencies:

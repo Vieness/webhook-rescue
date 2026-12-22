@@ -30,6 +30,77 @@ services:
       timeout: 2s
       retries: 15
 
+  migrate:
+    profiles: [app]
+    build: .
+    image: webhook-rescue
+    command: [node, packages/adapters-local/src/migrate.ts]
+    environment:
+      DATABASE_URL: postgres://rescue:rescue@postgres:5432/rescue
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    image: webhook-rescue
+    command: [node, apps/api/dist/main.js]
+    init: true
+    environment:
+      DATABASE_URL: postgres://rescue:rescue@postgres:5432/rescue
+      REDIS_URL: redis://redis:6379
+      WEBHOOK_MASTER_KEYS: ${WEBHOOK_MASTER_KEYS:-}
+      HOST: 0.0.0.0
+    ports:
+      - 127.0.0.1:3001:3001
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3001/health]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  worker:
+    profiles: [app]
+    image: webhook-rescue
+    command: [node, apps/worker/src/main.ts]
+    init: true
+    stop_grace_period: 30s
+    environment:
+      DATABASE_URL: postgres://rescue:rescue@postgres:5432/rescue
+      REDIS_URL: redis://redis:6379
+      WEBHOOK_MASTER_KEYS: ${WEBHOOK_MASTER_KEYS:-}
+      SHOP_URL: http://shop:3002
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  shop:
+    profiles: [app]
+    image: webhook-rescue
+    command: [node, apps/shop/src/main.ts]
+    init: true
+    environment:
+      SHOP_DATABASE_URL: postgres://rescue:rescue@postgres:5432/rescue
+      WEBHOOK_MASTER_KEYS: ${WEBHOOK_MASTER_KEYS:-}
+      HOST: 0.0.0.0
+    ports:
+      - 127.0.0.1:3002:3002
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3002/health]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
 volumes:
   postgres:
   redis:
