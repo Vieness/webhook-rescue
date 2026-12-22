@@ -26,6 +26,7 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/testing",
+    "scripts",
     "*.config.ts"
   ]
 }

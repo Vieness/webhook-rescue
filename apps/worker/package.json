@@ -1,0 +1,17 @@
+{
+  "name": "@webhook-rescue/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@webhook-rescue/adapters-local": "workspace:*",
+    "@webhook-rescue/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@webhook-rescue/testing": "workspace:*"
+  }
+}

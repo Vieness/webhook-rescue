@@ -15,6 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "app": "node scripts/create-env.ts && docker compose build migrate && docker compose --profile app up -d --wait",
+    "demo": "node scripts/demo.ts",
     "services": "docker compose up -d --wait",
     "test:watch": "vitest",
     "secrets": "secretlint --secretlintignore .gitignore \"**/*\"",
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.12",
+    "@webhook-rescue/core": "workspace:*",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "fast-check": "5.0.1",

@@ -1,6 +1,6 @@
 # Інтерфейси
 
-`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. `DeliveryState`, `Queue` і `PayloadStore` уже є в коді (`packages/core/src`), решта з'явиться разом з обробником.
+`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore` і `HttpSender`. `History` та `Alerts` ще не написані.
 
 | Інтерфейс | AWS | Локально та Kubernetes |
 |---|---|---|
@@ -99,6 +99,8 @@
 **Ключ підпису** для кожного отримувача обчислюємо: HMAC від головного ключа та `destination_id`. Окремо зберігати ключі сесій не треба, а запит, підписаний для однієї сесії, не підійде до іншої. Під час заміни діють два головні ключі.
 
 ## Один крок доставки
+
+У коді це функція `deliver` (`packages/core/src/deliver.ts`). Пункти про History і запуск recovery з'являться пізніше.
 
 1. `claim`. "Вже завершено": дописати історію, готово. "Зайнято або ще рано": повернути в чергу до часу T. "Пауза": записати `waiting` в History, готово.
 2. `PayloadStore.get`.

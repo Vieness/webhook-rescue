@@ -2,14 +2,23 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. A demo shop can receive signed orders and fail on request. The worker between them is not there yet, so nothing is delivered.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. The worker delivers it to a demo shop, retries failures and pauses when the shop keeps failing. Resuming after a pause is not there yet, so paused messages wait in PostgreSQL.
 
-## Development
+## Run it
 
 Requires Node.js 26, pnpm 12 and Docker.
 
 ```sh
 pnpm install
+pnpm app
+pnpm demo
+```
+
+`pnpm app` creates a local key in `.env` and starts the receiver on port 3001, the shop on port 3002, the worker, PostgreSQL and Redis. `pnpm demo` sends a signed order, the same order again and a forged one, then checks that the shop has exactly one order.
+
+## Development
+
+```sh
 pnpm check
 ```
 
@@ -29,5 +38,6 @@ pnpm test:integration
 - [Data](docs/DATABASE.md)
 - [Settings](docs/SETTINGS.md)
 - [Receiver](docs/RECEIVER.md)
+- [Worker](docs/WORKER.md)
 - [Demo shop](docs/SHOP.md)
 - [Decisions](docs/DECISIONS.md)
