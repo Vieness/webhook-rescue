@@ -1,6 +1,10 @@
 import type { DeliveryResponse, Message, MessageRef } from '../../src/index.ts';
-import { deliver, recover, settings } from '../../src/index.ts';
-import { MemoryDeliveryState, MemoryWaitingList } from '../../testing/index.ts';
+import { deliver, recover, settings, sweep } from '../../src/index.ts';
+import {
+  MemoryDeliveryState,
+  MemoryOverdueMessages,
+  MemoryWaitingList,
+} from '../../testing/index.ts';
 
 export type ShopMode = 'ok' | 'down' | 'broken' | 'missing' | 'rejecting' | 'losing' | 'busy';
 
@@ -9,7 +13,7 @@ export type OrderKind = 'good' | 'invalid' | 'poison';
 export type HandlerFault =
   'none' | 'duplicate' | 'crash_before_send' | 'crash_after_send' | 'crash_after_finish' | 'hang';
 
-type ScheduledEvent = { at: number; order: number; run: () => Promise<void> };
+type ScheduledEvent = { at: number; order: number; queued: boolean; run: () => Promise<void> };
 
 const statusByMode: Record<ShopMode, number> = {
   ok: 200,
@@ -33,8 +37,9 @@ export class World {
   readonly processed = new Set<string>();
   readonly violations: string[] = [];
   readonly state = new MemoryDeliveryState();
+  readonly #overdue = new MemoryOverdueMessages(this.state);
   readonly #delivered = new Set<string>();
-  readonly #events: ScheduledEvent[] = [];
+  #events: ScheduledEvent[] = [];
   readonly #handlerFaults: HandlerFault[];
   readonly #recoveryCrashes: boolean[];
   #order = 0;
@@ -48,11 +53,16 @@ export class World {
   accept(kind: OrderKind, destinationId = 'demo_a'): void {
     const ref = { destinationId, eventId: `evt_${String(this.orders.size)}` };
     this.orders.set(ref.eventId, { ...ref, kind });
+    this.state.store(ref, this.now);
     this.enqueue(ref, 0);
   }
 
   enqueue(ref: MessageRef, delay: number): void {
-    this.#schedule(this.now + delay, () => this.#handle(ref));
+    this.#schedule(this.now + delay, () => this.#handle(ref), true);
+  }
+
+  loseQueue(): void {
+    this.#events = this.#events.filter((event) => !event.queued);
   }
 
   async advance(duration: number): Promise<void> {
@@ -87,9 +97,9 @@ export class World {
     });
   }
 
-  #schedule(at: number, run: () => Promise<void>): void {
+  #schedule(at: number, run: () => Promise<void>, queued = false): void {
     this.#order += 1;
-    const event = { at, order: this.#order, run };
+    const event = { at, order: this.#order, queued, run };
     const index = this.#events.findIndex((other) => other.at > at);
     this.#events.splice(index === -1 ? this.#events.length : index, 0, event);
   }
@@ -191,9 +201,20 @@ export class World {
 
   async #tick(): Promise<void> {
     this.#schedule(this.now + settings.healthIntervalMs, () => this.#tick());
-    for (const message of this.state.messages()) {
-      await this.state.expireWaiting(message, this.now);
-    }
+    const sweepOnce = () =>
+      sweep({
+        overdue: this.#overdue,
+        state: this.state,
+        queue: {
+          send: (item, delay) => {
+            this.enqueue(item, delay);
+            return Promise.resolve();
+          },
+        },
+        now: () => this.now,
+        report: () => undefined,
+      });
+    await Promise.all([sweepOnce(), sweepOnce()]);
     const active = await this.state.listActive(this.now);
     await Promise.all(
       active.flatMap((id) => [this.#recover(id, 'tick_a'), this.#recover(id, 'tick_b')]),

@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { settings } from '../src/index.ts';
 import type { HandlerFault, OrderKind, ShopMode } from './support/world.ts';
 import { World } from './support/world.ts';
 
@@ -61,6 +62,17 @@ describe('recovery', () => {
     expect(world.processed).toEqual(new Set(['evt_6']));
   });
 
+  it('delivers orders that the queue lost', async () => {
+    const world = new World([], []);
+    world.accept('good');
+    world.accept('good');
+    world.loseQueue();
+    await world.advance(settings.stuckAfterMs - 1);
+    expect(world.processed.size).toBe(0);
+    await world.advance(minute + 1);
+    expect(world.withStatusOtherThan('delivered')).toEqual([]);
+  });
+
   it('delivers every good order without help after any single outage', async () => {
     await fc.assert(
       fc.property(
@@ -107,7 +119,7 @@ describe('recovery', () => {
   });
 
   it('never loses an order, whatever breaks', async () => {
-    type Step = { mode: ShopMode; order: OrderKind; wait: number };
+    type Step = { mode: ShopMode; order: OrderKind; wait: number; losesQueue: boolean };
     const step: fc.Arbitrary<Step> = fc.record({
       mode: fc.constantFrom<ShopMode>(
         'ok',
@@ -120,6 +132,7 @@ describe('recovery', () => {
       ),
       order: fc.constantFrom<OrderKind>('good', 'good', 'good', 'invalid', 'poison'),
       wait: pauseBetweenSteps,
+      losesQueue: fc.boolean(),
     });
     await fc.assert(
       fc.property(
@@ -128,10 +141,16 @@ describe('recovery', () => {
         recoveryCrashes,
         async (steps, faults, crashes) => {
           const world = new World(faults, crashes);
-          for (const { mode, order, wait } of steps) {
+          for (const { mode, order, wait, losesQueue } of steps) {
             world.mode = mode;
             world.accept(order);
+            if (losesQueue) {
+              world.loseQueue();
+            }
             await world.advance(wait);
+            if (losesQueue) {
+              world.loseQueue();
+            }
           }
           world.mode = 'ok';
           world.accept('good');

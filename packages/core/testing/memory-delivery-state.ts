@@ -140,6 +140,12 @@ export class MemoryDeliveryState implements DeliveryState {
     return Promise.resolve();
   }
 
+  store(ref: MessageRef, now: number): void {
+    if (!this.#message(ref)) {
+      this.#save(newMessage(ref, now));
+    }
+  }
+
   messages(): readonly Message[] {
     return [...this.#messages.values()];
   }

@@ -12,4 +12,5 @@ export * from './receive.ts';
 export * from './recover.ts';
 export * from './settings.ts';
 export * from './signature.ts';
+export * from './sweep.ts';
 export * from './waiting-list.ts';

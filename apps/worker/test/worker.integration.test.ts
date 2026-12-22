@@ -4,6 +4,7 @@ import {
   BullQueue,
   connect,
   PostgresDeliveryState,
+  PostgresOverdueMessages,
   PostgresPayloadStore,
   PostgresWaitingList,
 } from '@webhook-rescue/adapters-local';
@@ -46,6 +47,7 @@ describe('worker', () => {
       state,
       payloads,
       waiting: new PostgresWaitingList(connection.database),
+      overdue: new PostgresOverdueMessages(connection.database),
       health: { isHealthy: () => Promise.resolve(false) },
       queue,
       sender: {

@@ -2,6 +2,7 @@ import type { DeliveryOutcome } from '@webhook-rescue/core';
 import { settings } from '@webhook-rescue/core';
 import {
   describeDeliveryStateContract,
+  describeOverdueMessagesContract,
   describeWaitingListContract,
 } from '@webhook-rescue/core/testing';
 import type { TemporaryDatabase } from '@webhook-rescue/testing';
@@ -13,6 +14,8 @@ import {
   applyMigrations,
   connect,
   PostgresDeliveryState,
+  PostgresOverdueMessages,
+  PostgresPayloadStore,
   PostgresWaitingList,
 } from '../src/index.ts';
 
@@ -37,7 +40,7 @@ afterAll(async () => {
 });
 
 const createEmptyState = async () => {
-  await connection.database.execute(sql`truncate events, destinations`);
+  await connection.database.execute(sql`truncate events, payloads, destinations`);
   return new PostgresDeliveryState(connection.database);
 };
 
@@ -46,6 +49,17 @@ describeDeliveryStateContract('PostgreSQL', createEmptyState);
 describeWaitingListContract('PostgreSQL', async () => ({
   state: await createEmptyState(),
   waiting: new PostgresWaitingList(connection.database),
+}));
+
+describeOverdueMessagesContract('PostgreSQL', async () => ({
+  state: await createEmptyState(),
+  overdue: new PostgresOverdueMessages(connection.database),
+  store: (ref, now) =>
+    new PostgresPayloadStore(connection.database).putIfAbsent(
+      ref,
+      { body: Buffer.from('{}'), contentType: 'application/json' },
+      now,
+    ),
 }));
 
 describe('PostgresDeliveryState under concurrency', () => {

@@ -37,6 +37,10 @@ function toDestination(row: DestinationRow): Destination {
   return destination;
 }
 
+function toMessage({ requeuedAt, ...message }: typeof events.$inferSelect): Message {
+  return message;
+}
+
 function toDestinationRow(destination: Destination) {
   return {
     ...destination,
@@ -76,8 +80,8 @@ async function lockDestination(
 }
 
 async function lockMessage(transaction: Transaction, ref: MessageRef): Promise<Message | null> {
-  const [message] = await transaction.select().from(events).where(matches(ref)).for('update');
-  return message ?? null;
+  const [row] = await transaction.select().from(events).where(matches(ref)).for('update');
+  return row ? toMessage(row) : null;
 }
 
 async function lockMessages(
@@ -88,12 +92,13 @@ async function lockMessages(
   if (eventIds.length === 0) {
     return [];
   }
-  return transaction
+  const rows = await transaction
     .select()
     .from(events)
     .where(and(eq(events.destinationId, destinationId), inArray(events.eventId, [...eventIds])))
     .orderBy(asc(events.eventId))
     .for('update');
+  return rows.map(toMessage);
 }
 
 async function saveMessage(transaction: Transaction, message: Message): Promise<void> {
@@ -167,8 +172,8 @@ export class PostgresDeliveryState implements DeliveryState {
   }
 
   async getMessage(ref: MessageRef): Promise<Message | null> {
-    const [message] = await this.#database.select().from(events).where(matches(ref));
-    return message ?? null;
+    const [row] = await this.#database.select().from(events).where(matches(ref));
+    return row ? toMessage(row) : null;
   }
 
   async getDestination(destinationId: string): Promise<Destination> {

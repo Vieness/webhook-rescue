@@ -2,7 +2,7 @@
 
 Receives webhooks, stores them, and delivers them to a destination. When the destination goes down, delivery pauses and resumes by itself once the destination is healthy again.
 
-This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. The worker delivers it to a demo shop, retries failures, pauses when the shop keeps failing and resumes by itself: first one order as a probe, then growing portions. Messages lost from the queue are not put back yet.
+This is a learning project, built step by step. Current state: the recovery rules exist as pure functions, tested with simulated failures. Their state is stored in PostgreSQL and messages travel through a Redis queue. The receiver checks the signature of a webhook, stores it and queues it. The worker delivers it to a demo shop, retries failures, pauses when the shop keeps failing and resumes by itself: first one order as a probe, then growing portions. Messages that the queue lost are found in PostgreSQL and queued again.
 
 ## Run it
 

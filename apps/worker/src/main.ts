@@ -2,6 +2,7 @@ import {
   BullQueue,
   connect,
   PostgresDeliveryState,
+  PostgresOverdueMessages,
   PostgresPayloadStore,
   PostgresWaitingList,
 } from '@webhook-rescue/adapters-local';
@@ -47,6 +48,7 @@ const worker = startWorker({
   state: new PostgresDeliveryState(connection.database),
   payloads: new PostgresPayloadStore(connection.database),
   waiting: new PostgresWaitingList(connection.database),
+  overdue: new PostgresOverdueMessages(connection.database),
   sender: new FetchSender(shopUrl('orders')),
   health: new FetchHealthChecker(shopUrl('health')),
   queue,
