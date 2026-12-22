@@ -28,6 +28,9 @@ const acceptGood = async (world: World, arrivals: readonly number[]) => {
   }
 };
 
+const unfinishedGood = (world: World) =>
+  world.withStatusOtherThan('delivered').filter((entry) => entry.includes('good'));
+
 describe('recovery', () => {
   it('delivers twenty orders by itself after the shop comes back', async () => {
     const world = new World([], []);
@@ -71,6 +74,80 @@ describe('recovery', () => {
     expect(world.processed.size).toBe(0);
     await world.advance(minute + 1);
     expect(world.withStatusOtherThan('delivered')).toEqual([]);
+  });
+
+  it.each<ShopMode>(['down', 'broken', 'missing', 'rejecting'])(
+    'pauses again when the shop becomes %s in the middle of a portion',
+    async (mode) => {
+      const world = new World([], []);
+      world.mode = 'down';
+      await acceptGood(world, Array<number>(60).fill(1000));
+      world.breakShopAfter(10, mode);
+      world.mode = 'ok';
+      await world.advance(3 * minute);
+      expect((await world.state.getDestination('demo_a')).state).toBe('paused');
+      expect(world.processed.size).toBe(10);
+      world.mode = 'ok';
+      await world.advance(5 * minute);
+      expect(world.violations).toEqual([]);
+      expect(world.withStatusOtherThan('delivered')).toEqual([]);
+    },
+  );
+
+  it.each<OrderKind>(['poison', 'invalid'])(
+    'delivers good orders although the first probe is %s',
+    async (kind) => {
+      const world = new World([], []);
+      world.mode = 'down';
+      world.accept(kind);
+      await acceptGood(world, Array<number>(7).fill(1000));
+      await world.advance(10 * minute);
+      world.mode = 'ok';
+      await world.advance(2 * minute);
+      expect(unfinishedGood(world)).toEqual([]);
+    },
+  );
+
+  it('delays a new order by a quarter of an hour at most when only a poison order waits', async () => {
+    for (let extra = 0; extra < 20; extra += 1) {
+      const world = new World([], []);
+      world.accept('poison');
+      await world.advance(3 * hour + extra * minute);
+      expect((await world.state.getDestination('demo_a')).state).toBe('paused');
+      world.accept('good');
+      await world.advance(16 * minute);
+      expect(unfinishedGood(world)).toEqual([]);
+    }
+  });
+
+  it('delivers good orders without help when bad orders are among them', async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom<ShopMode>('down', 'broken', 'missing', 'busy'),
+        fc.array(
+          fc.tuple(
+            fc.constantFrom<OrderKind>('good', 'good', 'invalid', 'poison'),
+            fc.integer({ min: 0, max: 5 * minute }),
+          ),
+          { minLength: 1, maxLength: 30 },
+        ),
+        fc.integer({ min: 0, max: 3 * hour }),
+        async (mode, orders, rest) => {
+          const world = new World([], []);
+          world.mode = mode;
+          for (const [kind, wait] of orders) {
+            world.accept(kind);
+            await world.advance(wait);
+          }
+          await world.advance(rest);
+          world.mode = 'ok';
+          await world.advance(12 * hour);
+          expect(world.violations).toEqual([]);
+          expect(unfinishedGood(world)).toEqual([]);
+        },
+      ),
+      { numRuns: 150 },
+    );
   });
 
   it('delivers every good order without help after any single outage', async () => {

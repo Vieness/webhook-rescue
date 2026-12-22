@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { decodeSecrets, deriveControlKey, deriveDestinationKey, sign } from '@webhook-rescue/core';
 
 const receiverUrl = 'http://127.0.0.1:3001';
@@ -14,6 +15,19 @@ export type DestinationSummary = {
 };
 
 export const createEventId = () => `evt_${randomUUID()}`;
+
+export async function waitFor(
+  description: string,
+  isReady: () => Promise<boolean>,
+  timeoutMs = 15_000,
+): Promise<void> {
+  const startedAt = Date.now();
+  while (!(await isReady())) {
+    assert(Date.now() - startedAt < timeoutMs, `Timed out: ${description}`);
+    await sleep(100);
+  }
+  console.log(`${description} (${((Date.now() - startedAt) / 1_000).toFixed(1)} s)`);
+}
 
 export function createDemoClient() {
   process.loadEnvFile('.env');

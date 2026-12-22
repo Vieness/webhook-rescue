@@ -74,6 +74,10 @@ jobs:
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [basics, outage, crash]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -85,8 +89,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm app
-      - run: pnpm demo
-      - run: pnpm demo:attention
-      - run: pnpm demo:outage
+      - run: pnpm demo:${{ matrix.scenario }}
       - if: failure()
         run: docker compose --profile app logs --no-color
