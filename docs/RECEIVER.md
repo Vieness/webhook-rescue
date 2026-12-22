@@ -5,6 +5,7 @@
 | Адреса | Навіщо |
 |---|---|
 | `POST /webhooks/:source` | прийняти webhook; `:source` має вигляд `demo_<id>` |
+| `/destinations/...` | ручне керування, див. [CONTROL.md](CONTROL.md) |
 | `GET /health` | чи живий сам процес |
 
 ## Відповіді

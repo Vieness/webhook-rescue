@@ -1,6 +1,6 @@
 # Інтерфейси
 
-`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore`, `HttpSender`, `WaitingList`, `HealthChecker` і `OverdueMessages`. `History` та `Alerts` ще не написані.
+`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore`, `HttpSender`, `WaitingList`, `HealthChecker`, `OverdueMessages` і `DestinationOverview`. `History` та `Alerts` ще не написані.
 
 | Інтерфейс | AWS | Локально та Kubernetes |
 |---|---|---|
@@ -81,6 +81,13 @@
 
 Порядок дій у `sweep` (`packages/core/src/sweep.ts`).
 
+## DestinationOverview
+
+| Операція | Що робить |
+|---|---|
+| `countByStatus(destination_id)` | скільки повідомлень у кожному стані |
+| `listNeedsAttention(destination_id, limit)` | найстаріші з "Потребує уваги" |
+
 ## History
 
 Історія для екрана. Збій History не зупиняє доставку.
@@ -89,7 +96,7 @@
 |---|---|
 | `recordEvent`, `recordAttempt` | повторний виклик нічого не дублює: ключ це повідомлення + номер захоплення |
 | `setStatus(message, status, leaseNumber)` | старіший номер не перезаписує новіший |
-| `listNeedsAttention`, `listAttempts` | для екрана |
+| `listAttempts` | для екрана |
 
 У `waiting` повідомлення підтверджуємо в черзі лише після запису в History. Якщо Neon лежить, повідомлення лишається в SQS.
 

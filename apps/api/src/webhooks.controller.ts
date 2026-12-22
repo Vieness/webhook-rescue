@@ -8,26 +8,18 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
-import type { ReceiveDependencies, SignedHeaders } from '@webhook-rescue/core';
 import { receiveWebhook } from '@webhook-rescue/core';
 import type { FastifyRequest } from 'fastify';
-
-export const receiveDependencies = Symbol('receiveDependencies');
-
-function readSignedHeaders(request: FastifyRequest): Partial<SignedHeaders> {
-  const read = (name: keyof SignedHeaders) => {
-    const value = request.headers[name];
-    return typeof value === 'string' ? { [name]: value } : {};
-  };
-  return { ...read('webhook-id'), ...read('webhook-timestamp'), ...read('webhook-signature') };
-}
+import type { ApiDependencies } from './dependencies.ts';
+import { apiDependencies } from './dependencies.ts';
+import { readBody, readSignedHeaders } from './signed-request.ts';
 
 @Controller('webhooks')
 export class WebhooksController {
   readonly #logger = new Logger(WebhooksController.name);
-  readonly #dependencies: ReceiveDependencies;
+  readonly #dependencies: ApiDependencies;
 
-  constructor(@Inject(receiveDependencies) dependencies: ReceiveDependencies) {
+  constructor(@Inject(apiDependencies) dependencies: ApiDependencies) {
     this.#dependencies = dependencies;
   }
 
@@ -39,7 +31,7 @@ export class WebhooksController {
         source,
         headers: readSignedHeaders(request),
         contentType: request.headers['content-type'] ?? 'application/octet-stream',
-        body: Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0),
+        body: readBody(request),
       },
       this.#dependencies,
     );

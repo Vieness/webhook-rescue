@@ -4,6 +4,8 @@ import {
   applyMigrations,
   BullQueue,
   connect,
+  PostgresDeliveryState,
+  PostgresDestinationOverview,
   PostgresPayloadStore,
 } from '@webhook-rescue/adapters-local';
 import type { QueueItem, ReceiveDependencies, SignedHeaders } from '@webhook-rescue/core';
@@ -35,6 +37,8 @@ describe('webhook receiver', () => {
       {
         masterKeys: [masterKey],
         payloads,
+        state: new PostgresDeliveryState(connection.database),
+        overview: new PostgresDestinationOverview(connection.database),
         queue,
         whenQueueFails: 'accept',
         now: Date.now,

@@ -2,17 +2,17 @@ import type { LoggerService, LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
-import type { ReceiveDependencies } from '@webhook-rescue/core';
 import { settings } from '@webhook-rescue/core';
-import { WebhooksModule } from './webhooks.module.ts';
+import { ApiModule } from './api.module.ts';
+import type { ApiDependencies } from './dependencies.ts';
 
 export async function createApplication(
-  dependencies: ReceiveDependencies,
+  dependencies: ApiDependencies,
   logger: LoggerService | LogLevel[] | false = ['log', 'warn', 'error'],
 ): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ bodyLimit: settings.maxBodyBytes });
   const application = await NestFactory.create<NestFastifyApplication>(
-    WebhooksModule.with(dependencies),
+    ApiModule.with(dependencies),
     adapter,
     { bodyParser: false, logger },
   );
