@@ -14,7 +14,7 @@ pnpm app
 pnpm demo
 ```
 
-`pnpm app` creates a local key in `.env` and starts the receiver on port 3001, the shop on port 3002, the worker, PostgreSQL and Redis. `pnpm demo` sends a signed order, the same order again and a forged one, then checks that the shop has exactly one order. `pnpm demo:attention` lets the shop reject an order, repairs the shop and sends the order again. `pnpm demo:outage` takes the shop down, sends 20 orders, brings it back and waits until all of them arrive, which takes up to two minutes.
+`pnpm app` creates a local key in `.env` and starts the receiver on port 3001, the shop on port 3002, the worker, PostgreSQL and Redis. `pnpm demo` sends a signed order, the same order again and a forged one, then checks that the shop has exactly one order. `pnpm demo:attention` lets the shop reject an order, repairs the shop and sends the order again. `pnpm demo:outage` takes the shop down, sends 20 orders, brings it back and waits until all of them arrive, which takes up to two minutes. `pnpm demo:crash` loses an answer of the shop, then kills the worker in the middle of a request, and checks that the shop still has exactly one order each time.
 
 ## Development
 
@@ -36,6 +36,7 @@ pnpm test:integration
 - [States and transitions](docs/STATES.md)
 - [Interfaces](docs/INTERFACES.md)
 - [Data](docs/DATABASE.md)
+- [Failures and how they are tested](docs/FAILURES.md)
 - [Settings](docs/SETTINGS.md)
 - [Receiver](docs/RECEIVER.md)
 - [Manual control](docs/CONTROL.md)

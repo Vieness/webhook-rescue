@@ -43,6 +43,7 @@ export class World {
   readonly #handlerFaults: HandlerFault[];
   readonly #recoveryCrashes: boolean[];
   #order = 0;
+  #breakdown: { ordersLeft: number; mode: ShopMode } | null = null;
 
   constructor(handlerFaults: readonly HandlerFault[], recoveryCrashes: readonly boolean[]) {
     this.#handlerFaults = [...handlerFaults];
@@ -59,6 +60,10 @@ export class World {
 
   enqueue(ref: MessageRef, delay: number): void {
     this.#schedule(this.now + delay, () => this.#handle(ref), true);
+  }
+
+  breakShopAfter(orders: number, mode: ShopMode): void {
+    this.#breakdown = { ordersLeft: orders, mode };
   }
 
   loseQueue(): void {
@@ -112,9 +117,23 @@ export class World {
     if (status === 200) {
       this.processed.add(ref.eventId);
     }
-    return this.mode === 'losing'
-      ? { kind: 'timeout' }
-      : { kind: 'response', status, retryAfter: null };
+    const response: DeliveryResponse =
+      this.mode === 'losing' ? { kind: 'timeout' } : { kind: 'response', status, retryAfter: null };
+    if (status === 200) {
+      this.#countDownToBreakdown();
+    }
+    return response;
+  }
+
+  #countDownToBreakdown(): void {
+    if (this.#breakdown === null) {
+      return;
+    }
+    this.#breakdown.ordersLeft -= 1;
+    if (this.#breakdown.ordersLeft === 0) {
+      this.mode = this.#breakdown.mode;
+      this.#breakdown = null;
+    }
   }
 
   async #handle(ref: MessageRef): Promise<void> {

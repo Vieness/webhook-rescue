@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { createDemoClient, createEventId } from './client.ts';
+import { createDemoClient, createEventId, waitFor } from './client.ts';
 
 const client = createDemoClient();
 const eventId = createEventId();
-
-const waitFor = async (description: string, isReady: () => Promise<boolean>) => {
-  const startedAt = Date.now();
-  while (!(await isReady())) {
-    assert(Date.now() - startedAt < 15_000, `Timed out: ${description}`);
-    await sleep(100);
-  }
-  console.log(description);
-};
 
 await client.setShopMode('rejecting');
 assert.equal(await client.sendOrder(eventId), 200);
