@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
+  "scripts": {
+    "migrate": "node src/migrate.ts"
+  },
   "dependencies": {
     "@webhook-rescue/core": "workspace:*",
     "bullmq": "6.9.0",

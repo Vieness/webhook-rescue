@@ -5,6 +5,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "bullmq": "6.9.0",
+    "ioredis": "6.1.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
