@@ -1,6 +1,6 @@
 import type { DeliveryResponse, Message, MessageRef } from '../../src/index.ts';
-import { classify, nextRecoveryAction, settings } from '../../src/index.ts';
-import { MemoryDeliveryState } from '../../testing/index.ts';
+import { classify, recover, settings } from '../../src/index.ts';
+import { MemoryDeliveryState, MemoryWaitingList } from '../../testing/index.ts';
 
 export type ShopMode = 'ok' | 'down' | 'broken' | 'missing' | 'rejecting' | 'losing' | 'busy';
 
@@ -20,6 +20,8 @@ const statusByMode: Record<ShopMode, number> = {
   losing: 200,
   busy: 429,
 };
+
+class SimulatedCrash extends Error {}
 
 export class World {
   now = 1_800_000_000_000;
@@ -169,62 +171,38 @@ export class World {
   }
 
   async #recover(destinationId: string, owner: string): Promise<void> {
-    if (!(await this.state.lock(destinationId, owner, this.now))) {
-      return;
+    const { state } = this;
+    let crashed: boolean | null = null;
+    try {
+      await recover(destinationId, owner, {
+        state: {
+          lock: (...input) => state.lock(...input),
+          unlock: (...input) => (crashed === true ? Promise.resolve() : state.unlock(...input)),
+          getDestination: (...input) => state.getDestination(...input),
+          applyHealth: (...input) => state.applyHealth(...input),
+          startPortion: (...input) => state.startPortion(...input),
+          closePortion: (...input) => state.closePortion(...input),
+        },
+        waiting: new MemoryWaitingList(state),
+        queue: {
+          send: (item, delay) => {
+            crashed ??= this.#recoveryCrashes.shift() ?? false;
+            if (crashed) {
+              return Promise.reject(new SimulatedCrash());
+            }
+            this.enqueue(item, delay);
+            return Promise.resolve();
+          },
+        },
+        health: { isHealthy: () => Promise.resolve(this.mode !== 'down') },
+        now: () => this.now,
+        report: () => undefined,
+      });
+    } catch (error) {
+      if (!(error instanceof SimulatedCrash)) {
+        throw error;
+      }
     }
-    for (let step = 0; step < 100; step += 1) {
-      const destination = await this.state.getDestination(destinationId);
-      const action = nextRecoveryAction(destination, this.now);
-      if (action.kind === 'none') {
-        break;
-      }
-      if (action.kind === 'check_health') {
-        const healthy = this.mode !== 'down';
-        await this.state.applyHealth(destinationId, destination.version, healthy, this.now);
-        continue;
-      }
-      if (action.kind === 'close_portion') {
-        await this.state.closePortion(destinationId, destination.version, this.now);
-        continue;
-      }
-      const mode = action.kind === 'start_portion' ? action.mode : 'drain';
-      const eventIds = this.#pickWaiting(destinationId, action.size, mode);
-      if (action.kind === 'look_for_late_waiting' && eventIds.length === 0) {
-        break;
-      }
-      const change = await this.state.startPortion(
-        destinationId,
-        destination.version,
-        eventIds,
-        this.now,
-      );
-      if (change.kind === 'conflict' || change.destination.portion === null) {
-        continue;
-      }
-      if (this.#recoveryCrashes.shift() === true) {
-        return;
-      }
-      for (const eventId of change.destination.portion.pending) {
-        this.enqueue({ destinationId, eventId }, 0);
-      }
-      break;
-    }
-    await this.state.unlock(destinationId, owner);
-  }
-
-  #pickWaiting(destinationId: string, count: number, mode: 'probe' | 'drain'): string[] {
-    const waiting = this.state
-      .messages()
-      .filter((message) => message.destinationId === destinationId && message.status === 'waiting');
-    const ids = (messages: readonly Message[]) => messages.map((message) => message.eventId);
-    if (mode === 'probe') {
-      const byProbe = waiting.toSorted((a, b) => (a.lastProbedAt ?? 0) - (b.lastProbedAt ?? 0));
-      return ids(byProbe.slice(0, count));
-    }
-    const byAge = waiting.toSorted((a, b) => a.receivedAt - b.receivedAt);
-    const oldest = byAge.slice(0, Math.ceil(count / 2));
-    const newest = byAge.slice(oldest.length).slice(-Math.floor(count / 2) || byAge.length);
-    return ids([...oldest, ...newest].slice(0, count));
   }
 
   #checkDeliveredStaysDelivered(): void {
