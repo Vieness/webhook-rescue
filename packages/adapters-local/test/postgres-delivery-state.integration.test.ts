@@ -1,12 +1,20 @@
 import type { DeliveryOutcome } from '@webhook-rescue/core';
 import { settings } from '@webhook-rescue/core';
-import { describeDeliveryStateContract } from '@webhook-rescue/core/testing';
+import {
+  describeDeliveryStateContract,
+  describeWaitingListContract,
+} from '@webhook-rescue/core/testing';
 import type { TemporaryDatabase } from '@webhook-rescue/testing';
 import { createTemporaryDatabase } from '@webhook-rescue/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseConnection } from '../src/index.ts';
-import { applyMigrations, connect, PostgresDeliveryState } from '../src/index.ts';
+import {
+  applyMigrations,
+  connect,
+  PostgresDeliveryState,
+  PostgresWaitingList,
+} from '../src/index.ts';
 
 const start = 1_800_000_000_000;
 const minute = 60_000;
@@ -34,6 +42,11 @@ const createEmptyState = async () => {
 };
 
 describeDeliveryStateContract('PostgreSQL', createEmptyState);
+
+describeWaitingListContract('PostgreSQL', async () => ({
+  state: await createEmptyState(),
+  waiting: new PostgresWaitingList(connection.database),
+}));
 
 describe('PostgresDeliveryState under concurrency', () => {
   let state: PostgresDeliveryState;

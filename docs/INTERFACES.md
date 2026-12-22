@@ -1,12 +1,13 @@
 # Інтерфейси
 
-`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore` і `HttpSender`. `History` та `Alerts` ще не написані.
+`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore`, `HttpSender`, `WaitingList` і `HealthChecker`. `History` та `Alerts` ще не написані.
 
 | Інтерфейс | AWS | Локально та Kubernetes |
 |---|---|---|
 | `Queue` | SQS | BullMQ + Redis |
 | `PayloadStore` | S3 | PostgreSQL |
 | `DeliveryState` | DynamoDB | PostgreSQL |
+| `WaitingList` | PostgreSQL (Neon) | PostgreSQL |
 | `History` | PostgreSQL (Neon) | PostgreSQL |
 
 ## Queue
@@ -61,15 +62,22 @@
 - Правила самі по собі це чисті функції (`decideClaim`, `decideFinish` та інші). Реалізація лише читає записи, викликає функцію і зберігає результат однією транзакцією. Тому правила не доведеться писати двічі.
 - Обидві реалізації проходять той самий набір тестів: `packages/core/testing/delivery-state-contract.ts`. Третя реалізація, у пам'яті, потрібна лише тестам.
 
+## WaitingList
+
+| Операція | Що робить |
+|---|---|
+| `pick(destination_id, count, mode)` | `probe`: те, яке не пробували найдовше; `drain`: половина найстаріших, половина найновіших |
+
+Список може трохи відставати від `DeliveryState`: `startPortion` усе одно бере лише ті, що справді у `waiting`.
+
 ## History
 
-Історія для екрана і список `waiting`. Збій History не зупиняє доставку.
+Історія для екрана. Збій History не зупиняє доставку.
 
 | Операція | Що робить |
 |---|---|
 | `recordEvent`, `recordAttempt` | повторний виклик нічого не дублює: ключ це повідомлення + номер захоплення |
 | `setStatus(message, status, leaseNumber)` | старіший номер не перезаписує новіший |
-| `pickWaiting(destination_id, count, mode)` | `probe`: те, яке не пробували найдовше; `portion`: половина найновіших, половина найстаріших |
 | `listNeedsAttention`, `listAttempts` | для екрана |
 
 У `waiting` повідомлення підтверджуємо в черзі лише після запису в History. Якщо Neon лежить, повідомлення лишається в SQS.
@@ -81,6 +89,18 @@
 | `HttpSender` | у тестах підміняємо магазин: 500, таймаут, загублена відповідь |
 | `Clock` | у тестах година минає миттєво |
 | `Alerts` | локально лог, в AWS лист через SNS |
+
+## Один крок відновлення
+
+У коді це функція `recover` (`packages/core/src/recover.ts`). Її викликатимуть щохвилинна перевірка і обробник, коли порція завершилася.
+
+1. `lock`. Зайнято: виходимо, цим отримувачем уже займається інший.
+2. Правило `nextRecoveryAction` каже, що робити: нічого, спитати `/health`, закрити прострочену порцію або випустити наступну.
+3. Порція: `WaitingList.pick`, `startPortion`, потім `Queue.send` для кожного повідомлення.
+4. Зміни станів робимо лише з тією версією, яку прочитали. Якщо отримувача тим часом зупинили, застарілий результат нічого не змінить.
+5. `unlock`, навіть після помилки.
+
+Збій між `startPortion` і `Queue.send`: повідомлення вже не у `waiting`, але в черзі їх немає. Їх поверне строк порції, 5 хвилин.
 
 ## Прийом (`POST /webhooks/:source`)
 
