@@ -40,6 +40,7 @@ export const events = pgTable(
     lastProbedAt: instant(),
     receivedAt: instant().notNull(),
     deliveredAt: instant(),
+    requeuedAt: instant(),
   },
   (table) => [
     primaryKey({ columns: [table.destinationId, table.eventId] }),

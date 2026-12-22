@@ -6,10 +6,11 @@ import type {
   DeliveryState,
   HealthChecker,
   MessageRef,
+  OverdueMessages,
   RecoveryReport,
   WaitingList,
 } from '@webhook-rescue/core';
-import { deliver, recover, settings } from '@webhook-rescue/core';
+import { deliver, recover, settings, sweep } from '@webhook-rescue/core';
 import { repeat } from './repeat.ts';
 
 export type LogEntry = { level: 'info' | 'warn' | 'error'; message: string } & Record<
@@ -23,6 +24,7 @@ export type WorkerOptions = Omit<
 > & {
   state: DeliveryState;
   waiting: WaitingList;
+  overdue: OverdueMessages;
   health: HealthChecker;
   queue: BullQueue;
   concurrency: number;
@@ -120,9 +122,23 @@ export function startWorker(options: WorkerOptions): RunningWorker {
     },
   );
 
+  const sweeping = repeat(
+    () =>
+      sweep({
+        ...dependencies,
+        report: ({ destinationId, eventId }, message) => {
+          log({ level: 'warn', message, destinationId, eventId });
+        },
+      }),
+    recoveryIntervalMs ?? settings.healthIntervalMs,
+    (error) => {
+      log({ level: 'error', message: 'sweep failed', reason: describeError(error) });
+    },
+  );
+
   return {
     close: async () => {
-      await Promise.all([recovery.close(), consumer.close()]);
+      await Promise.all([recovery.close(), sweeping.close(), consumer.close()]);
     },
   };
 }

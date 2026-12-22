@@ -1,6 +1,6 @@
 # Інтерфейси
 
-`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore`, `HttpSender`, `WaitingList` і `HealthChecker`. `History` та `Alerts` ще не написані.
+`packages/core` знає лише ці інтерфейси. Він не знає про AWS, NestJS, BullMQ чи PostgreSQL. Тут описано, що вони обіцяють. У коді (`packages/core/src`) уже є `DeliveryState`, `Queue`, `PayloadStore`, `HttpSender`, `WaitingList`, `HealthChecker` і `OverdueMessages`. `History` та `Alerts` ще не написані.
 
 | Інтерфейс | AWS | Локально та Kubernetes |
 |---|---|---|
@@ -69,6 +69,17 @@
 | `pick(destination_id, count, mode)` | `probe`: те, яке не пробували найдовше; `drain`: половина найстаріших, половина найновіших |
 
 Список може трохи відставати від `DeliveryState`: `startPortion` усе одно бере лише ті, що справді у `waiting`.
+
+## OverdueMessages
+
+Потрібен лише там, де оригінал зберігається до черги і прийом відповідає 200 навіть без неї. В AWS прийом у такому разі відповідає 500, і відправник повторює сам.
+
+| Операція | Що робить |
+|---|---|
+| `takeStuck(now, limit)` | віддає загублені в черзі повідомлення і позначає їх, щоб не взяти двічі |
+| `listExpired(now, limit)` | ті, що чекають у `waiting` понад 3 дні |
+
+Порядок дій у `sweep` (`packages/core/src/sweep.ts`).
 
 ## History
 

@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "requeued_at" timestamp(3) with time zone;
